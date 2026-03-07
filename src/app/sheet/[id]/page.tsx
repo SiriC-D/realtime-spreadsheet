@@ -23,6 +23,9 @@ export default function SheetPage() {
   const [user, setUser] = useState<any>(null);
   const [cells, setCells] = useState<Record<string, string>>({});
   const [users, setUsers] = useState<any[]>([]);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
 
   const rows = 20;
   const cols = 10;
@@ -63,13 +66,11 @@ export default function SheetPage() {
 
     const presenceRef = doc(db, "presence", sheetId, "users", user.uid);
 
-    // join
     setDoc(presenceRef, {
       name: user.displayName,
       color: "#4ade80",
     });
 
-    // listen to active users
     const unsub = onSnapshot(
       collection(db, "presence", sheetId, "users"),
       (snapshot) => {
@@ -83,19 +84,27 @@ export default function SheetPage() {
       },
     );
 
-    // leave
     return () => {
       deleteDoc(presenceRef);
       unsub();
     };
   }, [user, sheetId]);
 
+  // update cell
   const updateCell = async (row: number, col: string, value: string) => {
     const id = `${row}_${col}`;
+
+    setSaveState("saving");
 
     await setDoc(doc(db, "cells", sheetId, "data", id), {
       value,
     });
+
+    setSaveState("saved");
+
+    setTimeout(() => {
+      setSaveState("idle");
+    }, 1000);
   };
 
   return (
@@ -104,7 +113,18 @@ export default function SheetPage() {
         ← Back to Dashboard
       </Link>
 
-      <h1 className="text-2xl font-bold mt-4 mb-2">Untitled Spreadsheet</h1>
+      {/* header */}
+      <div className="flex items-center gap-4 mt-4 mb-2">
+        <h1 className="text-2xl font-bold">Untitled Spreadsheet</h1>
+
+        {saveState === "saving" && (
+          <span className="text-yellow-400 text-sm">Saving...</span>
+        )}
+
+        {saveState === "saved" && (
+          <span className="text-green-400 text-sm">Saved ✓</span>
+        )}
+      </div>
 
       {/* presence */}
       <div className="flex gap-2 mb-6">
