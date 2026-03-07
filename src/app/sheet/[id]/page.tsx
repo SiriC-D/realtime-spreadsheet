@@ -1,30 +1,52 @@
 "use client";
 
-import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
 
-import { collection, doc, setDoc, onSnapshot } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  setDoc,
+  onSnapshot,
+} from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
 
-type CellMap = {
-  [key: string]: string;
-};
+const ROWS = 20;
+const COLS = 10;
 
-export default function SheetPage() {
+const getColumnLetter = (index: number) => String.fromCharCode(65 + index);
+
+export default function SpreadsheetPage() {
   const params = useParams();
-  const sheetId = params.id as string;
+  const id = params.id as string;
 
-  const [cells, setCells] = useState<CellMap>({});
+  const [cells, setCells] = useState<Record<string, string>>({});
+  const [title, setTitle] = useState("Untitled Spreadsheet");
 
-  // Listen for realtime cell updates
+  // Fetch spreadsheet metadata
   useEffect(() => {
-    const cellsRef = collection(db, "documents", sheetId, "cells");
+    const fetchDoc = async () => {
+      const snap = await getDoc(doc(db, "documents", id));
+
+      if (snap.exists()) {
+        setTitle(snap.data().title);
+      }
+    };
+
+    fetchDoc();
+  }, [id]);
+
+  // Realtime cells listener
+  useEffect(() => {
+    const cellsRef = collection(db, "documents", id, "cells");
 
     const unsubscribe = onSnapshot(cellsRef, (snapshot) => {
-      const data: CellMap = {};
+      const data: Record<string, string> = {};
 
-      snapshot.docs.forEach((doc) => {
+      snapshot.forEach((doc) => {
         data[doc.id] = doc.data().value;
       });
 
@@ -32,62 +54,62 @@ export default function SheetPage() {
     });
 
     return () => unsubscribe();
-  }, [sheetId]);
+  }, [id]);
 
-  // Update a cell
+  // Update cell
   const updateCell = async (cellId: string, value: string) => {
-    const cellRef = doc(db, "documents", sheetId, "cells", cellId);
-
-    await setDoc(cellRef, { value }, { merge: true });
-  };
-
-  const rows = 20;
-  const cols = 10;
-
-  const getCellId = (row: number, col: number) => {
-    const letter = String.fromCharCode(65 + col);
-    return `${letter}${row + 1}`;
+    await setDoc(
+      doc(db, "documents", id, "cells", cellId),
+      { value },
+      { merge: true },
+    );
   };
 
   return (
-    <main className="bg-black text-white min-h-screen p-10">
-      <h1 className="text-2xl font-semibold mb-6">Spreadsheet {sheetId}</h1>
+    <main className="p-10 bg-black text-white min-h-screen">
+      {/* Navigation */}
+      <Link href="/" className="text-blue-400 underline mb-4 block">
+        ← Back to Dashboard
+      </Link>
 
-      <div className="border border-gray-700 rounded-lg overflow-auto">
-        <table className="border-collapse w-full text-sm">
+      {/* Title */}
+      <h1 className="text-2xl font-bold mb-6">{title}</h1>
+
+      {/* Spreadsheet Grid */}
+      <div className="overflow-auto border border-gray-700">
+        <table className="border-collapse">
           <thead>
             <tr>
-              <th className="border border-gray-700 p-2 bg-gray-900"></th>
+              <th className="w-12 h-10 border border-gray-700"></th>
 
-              {Array.from({ length: cols }).map((_, i) => (
-                <th key={i} className="border border-gray-700 p-2 bg-gray-900">
-                  {String.fromCharCode(65 + i)}
+              {Array.from({ length: COLS }).map((_, col) => (
+                <th
+                  key={col}
+                  className="w-32 h-10 border border-gray-700 bg-gray-900"
+                >
+                  {getColumnLetter(col)}
                 </th>
               ))}
             </tr>
           </thead>
 
           <tbody>
-            {Array.from({ length: rows }).map((_, row) => (
+            {Array.from({ length: ROWS }).map((_, row) => (
               <tr key={row}>
-                <td className="border border-gray-700 p-2 bg-gray-900">
+                <td className="border border-gray-700 bg-gray-900 text-center">
                   {row + 1}
                 </td>
 
-                {Array.from({ length: cols }).map((_, col) => {
-                  const cellId = getCellId(row, col);
+                {Array.from({ length: COLS }).map((_, col) => {
+                  const cellId = `${row}_${col}`;
 
                   return (
-                    <td
-                      key={col}
-                      className="border border-gray-700 p-2 h-10"
-                      contentEditable
-                      suppressContentEditableWarning
-                      onBlur={(e) =>
-                        updateCell(cellId, e.currentTarget.innerText)
-                      }
-                    >
-                      {cells[cellId] || ""}
+                    <td key={cellId} className="border border-gray-700">
+                      <input
+                        className="w-full h-10 bg-black outline-none px-2"
+                        value={cells[cellId] || ""}
+                        onChange={(e) => updateCell(cellId, e.target.value)}
+                      />
                     </td>
                   );
                 })}
