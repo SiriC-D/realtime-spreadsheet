@@ -34,13 +34,81 @@ export default function SheetPage() {
     String.fromCharCode(65 + i),
   );
 
-  // auth state
+  // ------------------------
+  // FORMULA ENGINE
+  // ------------------------
+
+  const getCellValue = (ref: string) => {
+    const match = ref.match(/^([A-Z])(\d+)$/);
+    if (!match) return 0;
+
+    const col = match[1];
+    const row = match[2];
+    const id = `${row}_${col}`;
+
+    const value = cells[id];
+
+    if (!value) return 0;
+
+    const num = Number(value);
+    return isNaN(num) ? 0 : num;
+  };
+
+  const evaluateFormula = (value: string) => {
+    if (!value.startsWith("=")) return value;
+
+    try {
+      const formula = value.slice(1);
+
+      // SUM(A1:A5)
+      if (formula.startsWith("SUM(")) {
+        const range = formula.match(/SUM\((.*):(.*)\)/);
+        if (!range) return value;
+
+        const start = range[1];
+        const end = range[2];
+
+        const startRow = Number(start.match(/\d+/)?.[0]);
+        const endRow = Number(end.match(/\d+/)?.[0]);
+        const col = start.match(/[A-Z]/)?.[0];
+
+        if (!col) return value;
+
+        let sum = 0;
+
+        for (let r = startRow; r <= endRow; r++) {
+          sum += getCellValue(`${col}${r}`);
+        }
+
+        return sum.toString();
+      }
+
+      // arithmetic: A1+B1
+      const expr = formula.replace(/[A-Z]\d+/g, (ref) =>
+        getCellValue(ref).toString(),
+      );
+
+      const result = eval(expr);
+
+      return result.toString();
+    } catch {
+      return value;
+    }
+  };
+
+  // ------------------------
+  // AUTH
+  // ------------------------
+
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => setUser(u));
     return () => unsub();
   }, []);
 
-  // realtime cells
+  // ------------------------
+  // REALTIME CELLS
+  // ------------------------
+
   useEffect(() => {
     if (!sheetId) return;
 
@@ -60,7 +128,10 @@ export default function SheetPage() {
     return () => unsub();
   }, [sheetId]);
 
-  // presence
+  // ------------------------
+  // PRESENCE
+  // ------------------------
+
   useEffect(() => {
     if (!user || !sheetId) return;
 
@@ -90,7 +161,10 @@ export default function SheetPage() {
     };
   }, [user, sheetId]);
 
-  // update cell
+  // ------------------------
+  // UPDATE CELL
+  // ------------------------
+
   const updateCell = async (row: number, col: string, value: string) => {
     const id = `${row}_${col}`;
 
@@ -107,13 +181,16 @@ export default function SheetPage() {
     }, 1000);
   };
 
+  // ------------------------
+  // UI
+  // ------------------------
+
   return (
     <main className="p-10 bg-black text-white min-h-screen">
       <Link href="/" className="text-blue-400">
         ← Back to Dashboard
       </Link>
 
-      {/* header */}
       <div className="flex items-center gap-4 mt-4 mb-2">
         <h1 className="text-2xl font-bold">Untitled Spreadsheet</h1>
 
@@ -165,12 +242,14 @@ export default function SheetPage() {
 
                 {columns.map((c) => {
                   const id = `${r + 1}_${c}`;
+                  const rawValue = cells[id] || "";
+                  const displayValue = evaluateFormula(rawValue);
 
                   return (
                     <td key={id} className="border border-gray-700">
                       <input
                         className="w-full bg-black px-2 py-1 outline-none"
-                        value={cells[id] || ""}
+                        value={displayValue}
                         onChange={(e) => updateCell(r + 1, c, e.target.value)}
                       />
                     </td>
