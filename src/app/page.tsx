@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-
+import { Github } from "lucide-react";
 import {
   signInWithPopup,
   GoogleAuthProvider,
@@ -21,119 +21,120 @@ import {
   Timestamp,
   deleteDoc,
   doc,
+  updateDoc,
 } from "firebase/firestore";
 
-import { Trash2 } from "lucide-react";
+import { Trash2, Plus, Search, LogOut, Pencil } from "lucide-react";
 
 import { auth, db } from "@/lib/firebase";
 
 type DocumentType = {
   id: string;
   title: string;
-  ownerId: string;
   ownerName: string;
-  createdAt?: Timestamp | number;
-  updatedAt?: Timestamp | number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 };
 
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [documents, setDocuments] = useState<DocumentType[]>([]);
+  const [search, setSearch] = useState("");
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
 
   const provider = new GoogleAuthProvider();
 
-  // ---------------- LOGIN ----------------
+  useEffect(() => {
+    return onAuthStateChanged(auth, setUser);
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, "documents"), orderBy("createdAt", "desc"));
+
+    return onSnapshot(q, (snap) => {
+      const docs: DocumentType[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<DocumentType, "id">),
+      }));
+
+      setDocuments(docs);
+    });
+  }, []);
 
   const handleLogin = async () => {
     await signInWithPopup(auth, provider);
   };
 
-  // ---------------- AUTH LISTENER ----------------
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  // ---------------- REALTIME DOCUMENT LIST ----------------
-
-  useEffect(() => {
-    const q = query(collection(db, "documents"), orderBy("createdAt", "desc"));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs: DocumentType[] = snapshot.docs.map((docItem) => ({
-        id: docItem.id,
-        ...(docItem.data() as Omit<DocumentType, "id">),
-      }));
-
-      setDocuments(docs);
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  // ---------------- CREATE DOCUMENT ----------------
-
-  const createDocument = async () => {
+  const handleCreate = async () => {
     if (!user) return;
 
     const newDoc = await addDoc(collection(db, "documents"), {
       title: "Untitled Spreadsheet",
-      ownerId: user.uid,
       ownerName: user.displayName ?? "Anonymous",
+      ownerId: user.uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
 
-    // automatically open it
     window.location.href = `/sheet/${newDoc.id}`;
   };
 
-  // ---------------- DELETE DOCUMENT ----------------
+  const handleDelete = async (id: string) => {
+    const confirmDelete = confirm(
+      "Are you sure you want to delete this spreadsheet?",
+    );
 
-  const deleteDocument = async (e: React.MouseEvent, id: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const confirmDelete = confirm("Delete this spreadsheet?");
     if (!confirmDelete) return;
 
     await deleteDoc(doc(db, "documents", id));
   };
 
-  // ---------------- TIME FORMAT FIX ----------------
-
-  const formatTime = (value: Timestamp | number | undefined) => {
-    if (!value) return "Just now";
-
-    if (typeof value === "number") {
-      return new Date(value).toLocaleString();
-    }
-
-    if ((value as Timestamp).toDate) {
-      return (value as Timestamp).toDate().toLocaleString();
-    }
-
-    return "Just now";
+  const startRename = (docItem: DocumentType) => {
+    setEditingId(docItem.id);
+    setEditingTitle(docItem.title);
   };
 
-  // ---------------- LOGIN PAGE ----------------
+  const saveRename = async (id: string) => {
+    const title = editingTitle.trim();
+
+    if (!title) {
+      setEditingId(null);
+      return;
+    }
+
+    await updateDoc(doc(db, "documents", id), {
+      title,
+      updatedAt: serverTimestamp(),
+    });
+
+    setEditingId(null);
+  };
+
+  const filtered = documents.filter((d) =>
+    d.title.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const formatTime = (t?: Timestamp) => {
+    if (!t) return "Just now";
+    return t.toDate().toLocaleString();
+  };
 
   if (!user) {
     return (
-      <main className="flex flex-col items-center justify-center h-screen bg-black text-white gap-6">
-        <h1 className="text-4xl font-bold">Realtime Spreadsheet</h1>
+      <main className="h-screen flex flex-col items-center justify-center gap-6 bg-gray-50">
+        <h1 className="text-4xl font-bold tracking-tight">
+          Realtime Spreadsheet
+        </h1>
 
-        <p className="text-gray-400">
-          Collaborative spreadsheet built with Next.js + Firebase
+        <p className="text-gray-600 text-sm">
+          A collaborative spreadsheet built with Next.js and Firebase
         </p>
 
         <button
           onClick={handleLogin}
-          className="bg-white text-black px-6 py-3 rounded-lg font-semibold"
+          className="px-6 py-3 rounded-lg bg-black text-white hover:bg-gray-800"
         >
           Sign in with Google
         </button>
@@ -141,63 +142,101 @@ export default function Home() {
     );
   }
 
-  // ---------------- DASHBOARD ----------------
-
   return (
-    <main className="p-10 bg-black text-white min-h-screen">
-      {/* Header */}
+    <main className="min-h-screen bg-gray-50">
+      <div className="flex items-center justify-between border-b px-8 py-4 bg-white">
+        <h1 className="font-semibold text-lg">Realtime Sheets</h1>
 
-      <div className="flex justify-between items-center mb-10">
-        <h1 className="text-3xl font-bold">Realtime Spreadsheet</h1>
+        <div className="flex items-center gap-3">
+          {user.photoURL && (
+            <img
+              src={user.photoURL}
+              alt="profile"
+              className="w-8 h-8 rounded-full"
+            />
+          )}
 
-        <div className="flex items-center gap-4">
-          <span className="text-gray-400">{user.displayName}</span>
+          <span className="text-sm text-gray-700">{user.displayName}</span>
 
           <button
             onClick={() => signOut(auth)}
-            className="bg-red-500 px-5 py-2 rounded-lg"
+            className="flex items-center gap-1 text-sm text-gray-600"
           >
+            <LogOut size={16} />
             Logout
           </button>
         </div>
       </div>
 
-      {/* Create Spreadsheet */}
+      <div className="max-w-3xl mx-auto px-6 py-10">
+        <div className="flex items-center justify-between mb-6">
+          <button
+            onClick={handleCreate}
+            className="flex items-center gap-2 bg-black text-white px-4 py-2 rounded-lg"
+          >
+            <Plus size={16} />
+            New Spreadsheet
+          </button>
 
-      <button
-        onClick={createDocument}
-        className="bg-green-500 px-6 py-3 rounded-lg font-semibold"
-      >
-        + Create Spreadsheet
-      </button>
+          <div className="flex items-center gap-2 border px-3 py-2 rounded-lg bg-white">
+            <Search size={16} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search..."
+              className="outline-none text-sm"
+            />
+          </div>
+        </div>
 
-      {/* Document List */}
-
-      <div className="mt-10 space-y-4">
-        {documents.map((docItem) => (
-          <Link key={docItem.id} href={`/sheet/${docItem.id}`}>
-            <div className="p-4 bg-gray-900 rounded-lg border border-gray-700 hover:bg-gray-800 cursor-pointer transition flex justify-between items-center">
+        <div className="space-y-3">
+          {filtered.map((docItem) => (
+            <div
+              key={docItem.id}
+              className="flex items-center justify-between p-4 bg-white border rounded-lg"
+            >
               <div>
-                <h2 className="text-lg font-semibold">{docItem.title}</h2>
+                {editingId === docItem.id ? (
+                  <input
+                    value={editingTitle}
+                    onChange={(e) => setEditingTitle(e.target.value)}
+                    onBlur={() => saveRename(docItem.id)}
+                    className="border px-2 py-1 rounded text-sm"
+                    autoFocus
+                  />
+                ) : (
+                  <Link
+                    href={`/sheet/${docItem.id}`}
+                    className="font-medium hover:underline"
+                  >
+                    {docItem.title}
+                  </Link>
+                )}
 
-                <p className="text-sm text-gray-400">
-                  Owner: {docItem.ownerName}
-                </p>
-
-                <p className="text-xs text-gray-500">
-                  Last modified: {formatTime(docItem.updatedAt)}
+                <p className="text-xs text-gray-500 mt-1">
+                  Created: {formatTime(docItem.createdAt)} • Updated:{" "}
+                  {formatTime(docItem.updatedAt)}
                 </p>
               </div>
 
-              <button
-                onClick={(e) => deleteDocument(e, docItem.id)}
-                className="text-red-400 hover:text-red-600"
-              >
-                <Trash2 size={20} />
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => startRename(docItem)}
+                  className="text-gray-500"
+                >
+                  <Pencil size={16} />
+                </button>
+
+                <button
+                  onClick={() => handleDelete(docItem.id)}
+                  className="text-red-500"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
             </div>
-          </Link>
-        ))}
+          ))}
+        </div>
       </div>
     </main>
   );
