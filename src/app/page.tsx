@@ -23,6 +23,8 @@ import {
   doc,
 } from "firebase/firestore";
 
+import { Trash2 } from "lucide-react";
+
 import { auth, db } from "@/lib/firebase";
 
 type DocumentType = {
@@ -30,8 +32,8 @@ type DocumentType = {
   title: string;
   ownerId: string;
   ownerName: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: Timestamp | number;
+  updatedAt?: Timestamp | number;
 };
 
 export default function Home() {
@@ -40,9 +42,13 @@ export default function Home() {
 
   const provider = new GoogleAuthProvider();
 
+  // ---------------- LOGIN ----------------
+
   const handleLogin = async () => {
     await signInWithPopup(auth, provider);
   };
+
+  // ---------------- AUTH LISTENER ----------------
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (u) => {
@@ -52,13 +58,15 @@ export default function Home() {
     return () => unsubscribe();
   }, []);
 
+  // ---------------- REALTIME DOCUMENT LIST ----------------
+
   useEffect(() => {
     const q = query(collection(db, "documents"), orderBy("createdAt", "desc"));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs: DocumentType[] = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...(doc.data() as Omit<DocumentType, "id">),
+      const docs: DocumentType[] = snapshot.docs.map((docItem) => ({
+        id: docItem.id,
+        ...(docItem.data() as Omit<DocumentType, "id">),
       }));
 
       setDocuments(docs);
@@ -67,40 +75,65 @@ export default function Home() {
     return () => unsubscribe();
   }, []);
 
+  // ---------------- CREATE DOCUMENT ----------------
+
   const createDocument = async () => {
     if (!user) return;
 
-    await addDoc(collection(db, "documents"), {
+    const newDoc = await addDoc(collection(db, "documents"), {
       title: "Untitled Spreadsheet",
       ownerId: user.uid,
       ownerName: user.displayName ?? "Anonymous",
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
+    // automatically open it
+    window.location.href = `/sheet/${newDoc.id}`;
   };
 
-  const deleteDocument = async (id: string) => {
-    if (!confirm("Delete this spreadsheet?")) return;
+  // ---------------- DELETE DOCUMENT ----------------
+
+  const deleteDocument = async (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const confirmDelete = confirm("Delete this spreadsheet?");
+    if (!confirmDelete) return;
 
     await deleteDoc(doc(db, "documents", id));
   };
 
-  // ---------- Landing Page ----------
+  // ---------------- TIME FORMAT FIX ----------------
+
+  const formatTime = (value: Timestamp | number | undefined) => {
+    if (!value) return "Just now";
+
+    if (typeof value === "number") {
+      return new Date(value).toLocaleString();
+    }
+
+    if ((value as Timestamp).toDate) {
+      return (value as Timestamp).toDate().toLocaleString();
+    }
+
+    return "Just now";
+  };
+
+  // ---------------- LOGIN PAGE ----------------
+
   if (!user) {
     return (
-      <main className="flex flex-col items-center justify-center min-h-screen bg-black text-white text-center px-6">
-        <h1 className="text-5xl font-bold mb-6">
-          Realtime Collaborative Spreadsheet
-        </h1>
+      <main className="flex flex-col items-center justify-center h-screen bg-black text-white gap-6">
+        <h1 className="text-4xl font-bold">Realtime Spreadsheet</h1>
 
-        <p className="text-gray-400 max-w-lg mb-12">
-          A lightweight Google Sheets–style editor with realtime collaboration,
-          formulas, and presence built using Next.js and Firebase.
+        <p className="text-gray-400">
+          Collaborative spreadsheet built with Next.js + Firebase
         </p>
 
         <button
           onClick={handleLogin}
-          className="bg-white text-black px-7 py-3 rounded-lg font-semibold hover:bg-gray-200 transition"
+          className="bg-white text-black px-6 py-3 rounded-lg font-semibold"
         >
           Sign in with Google
         </button>
@@ -108,96 +141,64 @@ export default function Home() {
     );
   }
 
-  // ---------- Dashboard ----------
+  // ---------------- DASHBOARD ----------------
+
   return (
-    <main className="min-h-screen bg-black text-white px-10 py-8">
-      <div className="flex justify-between items-center mb-12">
-        <div>
-          <h1 className="text-3xl font-bold">
-            Realtime Collaborative Spreadsheet
-          </h1>
-          <p className="text-gray-400 text-sm mt-1">
-            Your documents update in realtime
-          </p>
-        </div>
+    <main className="p-10 bg-black text-white min-h-screen">
+      {/* Header */}
+
+      <div className="flex justify-between items-center mb-10">
+        <h1 className="text-3xl font-bold">Realtime Spreadsheet</h1>
 
         <div className="flex items-center gap-4">
-          {user.photoURL && (
-            <img
-              src={user.photoURL}
-              alt="avatar"
-              className="w-9 h-9 rounded-full"
-            />
-          )}
-
-          <span className="text-sm text-gray-300">
-            {user.displayName ?? "User"}
-          </span>
+          <span className="text-gray-400">{user.displayName}</span>
 
           <button
             onClick={() => signOut(auth)}
-            className="bg-red-500 px-4 py-2 rounded-lg hover:bg-red-600 transition text-sm"
+            className="bg-red-500 px-5 py-2 rounded-lg"
           >
             Logout
           </button>
         </div>
       </div>
 
-      <div className="mb-10">
-        <button
-          onClick={createDocument}
-          className="bg-green-500 px-6 py-3 rounded-lg font-semibold hover:bg-green-600 transition"
-        >
-          + New Spreadsheet
-        </button>
-      </div>
+      {/* Create Spreadsheet */}
 
-      {documents.length === 0 ? (
-        <div className="text-center text-gray-500 mt-24">
-          <p className="text-lg">No spreadsheets yet</p>
-          <p className="text-sm mt-2">
-            Create your first spreadsheet to start collaborating
-          </p>
-        </div>
-      ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl">
-          {documents.map((docItem) => (
-            <Link key={docItem.id} href={`/sheet/${docItem.id}`}>
-              <div className="p-5 bg-gray-900 border border-gray-700 rounded-lg hover:bg-gray-800 transition cursor-pointer">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-8 h-8 bg-green-500 rounded flex items-center justify-center text-black font-bold">
-                    S
-                  </div>
+      <button
+        onClick={createDocument}
+        className="bg-green-500 px-6 py-3 rounded-lg font-semibold"
+      >
+        + Create Spreadsheet
+      </button>
 
-                  <h2 className="font-semibold text-lg">{docItem.title}</h2>
-                </div>
+      {/* Document List */}
+
+      <div className="mt-10 space-y-4">
+        {documents.map((docItem) => (
+          <Link key={docItem.id} href={`/sheet/${docItem.id}`}>
+            <div className="p-4 bg-gray-900 rounded-lg border border-gray-700 hover:bg-gray-800 cursor-pointer transition flex justify-between items-center">
+              <div>
+                <h2 className="text-lg font-semibold">{docItem.title}</h2>
 
                 <p className="text-sm text-gray-400">
                   Owner: {docItem.ownerName}
                 </p>
 
-                <p className="text-xs text-gray-500 mt-2">
-                  Last modified:{" "}
-                  {docItem.updatedAt
-                    ? docItem.updatedAt.toDate().toLocaleString()
-                    : "Just now"}
+                <p className="text-xs text-gray-500">
+                  Last modified: {formatTime(docItem.updatedAt)}
                 </p>
-
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    deleteDocument(docItem.id);
-                  }}
-                  className="text-red-400 text-xs mt-3 hover:text-red-500"
-                >
-                  Delete
-                </button>
               </div>
-            </Link>
-          ))}
-        </div>
-      )}
+
+              <button
+                onClick={(e) => deleteDocument(e, docItem.id)}
+                className="text-red-400 hover:text-red-600"
+              >
+                <Trash2 size={20} />
+              </button>
+            </div>
+          </Link>
+        ))}
+      </div>
     </main>
   );
 }

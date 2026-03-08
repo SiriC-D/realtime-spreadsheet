@@ -12,6 +12,7 @@ import {
   deleteDoc,
   onSnapshot,
   collection,
+  getDoc,
 } from "firebase/firestore";
 
 import { onAuthStateChanged } from "firebase/auth";
@@ -23,6 +24,8 @@ export default function SheetPage() {
   const [user, setUser] = useState<any>(null);
   const [cells, setCells] = useState<Record<string, string>>({});
   const [users, setUsers] = useState<any[]>([]);
+  const [title, setTitle] = useState("Untitled Spreadsheet");
+
   const [editingCell, setEditingCell] = useState<string | null>(null);
   const [activeCell, setActiveCell] = useState<string | null>(null);
 
@@ -37,7 +40,44 @@ export default function SheetPage() {
     String.fromCharCode(65 + i),
   );
 
-  // ---------- Formula Engine ----------
+  // ---------------- AUTH ----------------
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => setUser(u));
+    return () => unsub();
+  }, []);
+
+  // ---------------- LOAD TITLE ----------------
+
+  useEffect(() => {
+    const loadTitle = async () => {
+      const docRef = doc(db, "documents", sheetId);
+      const snap = await getDoc(docRef);
+
+      if (snap.exists()) {
+        setTitle(snap.data().title ?? "Untitled Spreadsheet");
+      }
+    };
+
+    loadTitle();
+  }, [sheetId]);
+
+  // ---------------- SAVE TITLE ----------------
+
+  const updateTitle = async (value: string) => {
+    setTitle(value);
+
+    await setDoc(
+      doc(db, "documents", sheetId),
+      {
+        title: value,
+        updatedAt: Date.now(),
+      },
+      { merge: true },
+    );
+  };
+
+  // ---------------- FORMULA ENGINE ----------------
 
   const getCellValue = (ref: string) => {
     const match = ref.match(/^([A-Z])(\d+)$/);
@@ -94,14 +134,7 @@ export default function SheetPage() {
     }
   };
 
-  // ---------- Auth ----------
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => setUser(u));
-    return () => unsub();
-  }, []);
-
-  // ---------- Realtime Cells ----------
+  // ---------------- REALTIME CELLS ----------------
 
   useEffect(() => {
     if (!sheetId) return;
@@ -122,7 +155,7 @@ export default function SheetPage() {
     return () => unsub();
   }, [sheetId]);
 
-  // ---------- Presence ----------
+  // ---------------- PRESENCE ----------------
 
   useEffect(() => {
     if (!user || !sheetId) return;
@@ -153,7 +186,7 @@ export default function SheetPage() {
     };
   }, [user, sheetId]);
 
-  // ---------- Update Cell ----------
+  // ---------------- UPDATE CELL ----------------
 
   const updateCell = async (row: number, col: string, value: string) => {
     const id = `${row}_${col}`;
@@ -171,14 +204,21 @@ export default function SheetPage() {
     }, 1000);
   };
 
+  // ---------------- UI ----------------
+
   return (
     <main className="p-10 bg-black text-white min-h-screen">
       <Link href="/" className="text-blue-400">
         ← Back to Dashboard
       </Link>
 
-      <div className="flex items-center gap-4 mt-4 mb-2">
-        <h1 className="text-2xl font-bold">Untitled Spreadsheet</h1>
+      {/* Title */}
+      <div className="flex items-center gap-4 mt-4 mb-4">
+        <input
+          className="text-2xl font-bold bg-transparent border-b border-gray-600 outline-none"
+          value={title}
+          onChange={(e) => updateTitle(e.target.value)}
+        />
 
         {saveState === "saving" && (
           <span className="text-yellow-400 text-sm">Saving...</span>
@@ -202,6 +242,7 @@ export default function SheetPage() {
         ))}
       </div>
 
+      {/* Spreadsheet */}
       <div className="overflow-auto">
         <table className="border border-gray-700">
           <thead>
