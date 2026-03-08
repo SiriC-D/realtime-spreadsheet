@@ -11,15 +11,11 @@ This project was developed as part of the **Trademarkia Frontend Engineering Ass
 
 **Live App**
 
-```
-https://realtime-spreadsheet-eight.vercel.app
-```
+[https://realtime-spreadsheet-eight.vercel.app](https://realtime-spreadsheet-eight.vercel.app)
 
 **GitHub Repository**
 
-```
-https://github.com/SiriC-D/realtime-spreadsheet
-```
+[https://github.com/SiriC-D/realtime-spreadsheet](https://github.com/SiriC-D/realtime-spreadsheet)
 
 ---
 
@@ -236,10 +232,6 @@ Future improvements could include:
 
 **Siri Chandana**
 
-GitHub
-
-```
-https://github.com/SiriC-D
-```
+[GitHub Profile](https://github.com/SiriC-D)
 
 ---
