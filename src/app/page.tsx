@@ -19,6 +19,8 @@ import {
   query,
   orderBy,
   Timestamp,
+  deleteDoc,
+  doc,
 } from "firebase/firestore";
 
 import { auth, db } from "@/lib/firebase";
@@ -77,8 +79,13 @@ export default function Home() {
     });
   };
 
-  // ---------------- LANDING PAGE ----------------
+  const deleteDocument = async (id: string) => {
+    if (!confirm("Delete this spreadsheet?")) return;
 
+    await deleteDoc(doc(db, "documents", id));
+  };
+
+  // ---------- Landing Page ----------
   if (!user) {
     return (
       <main className="flex flex-col items-center justify-center min-h-screen bg-black text-white text-center px-6">
@@ -88,7 +95,7 @@ export default function Home() {
 
         <p className="text-gray-400 max-w-lg mb-12">
           A lightweight Google Sheets–style editor with realtime collaboration,
-          formulas, and presence. Built with Next.js and Firebase.
+          formulas, and presence built using Next.js and Firebase.
         </p>
 
         <button
@@ -101,17 +108,14 @@ export default function Home() {
     );
   }
 
-  // ---------------- DASHBOARD ----------------
-
+  // ---------- Dashboard ----------
   return (
     <main className="min-h-screen bg-black text-white px-10 py-8">
-      {/* Top Bar */}
       <div className="flex justify-between items-center mb-12">
         <div>
           <h1 className="text-3xl font-bold">
             Realtime Collaborative Spreadsheet
           </h1>
-
           <p className="text-gray-400 text-sm mt-1">
             Your documents update in realtime
           </p>
@@ -139,7 +143,6 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Create Spreadsheet */}
       <div className="mb-10">
         <button
           onClick={createDocument}
@@ -149,7 +152,6 @@ export default function Home() {
         </button>
       </div>
 
-      {/* Empty State */}
       {documents.length === 0 ? (
         <div className="text-center text-gray-500 mt-24">
           <p className="text-lg">No spreadsheets yet</p>
@@ -159,28 +161,38 @@ export default function Home() {
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl">
-          {documents.map((doc) => (
-            <Link key={doc.id} href={`/sheet/${doc.id}`}>
+          {documents.map((docItem) => (
+            <Link key={docItem.id} href={`/sheet/${docItem.id}`}>
               <div className="p-5 bg-gray-900 border border-gray-700 rounded-lg hover:bg-gray-800 transition cursor-pointer">
-                {/* Icon + Title */}
                 <div className="flex items-center gap-3 mb-3">
                   <div className="w-8 h-8 bg-green-500 rounded flex items-center justify-center text-black font-bold">
                     S
                   </div>
 
-                  <h2 className="font-semibold text-lg">{doc.title}</h2>
+                  <h2 className="font-semibold text-lg">{docItem.title}</h2>
                 </div>
 
-                {/* Owner */}
-                <p className="text-sm text-gray-400">Owner: {doc.ownerName}</p>
+                <p className="text-sm text-gray-400">
+                  Owner: {docItem.ownerName}
+                </p>
 
-                {/* Last Modified */}
                 <p className="text-xs text-gray-500 mt-2">
                   Last modified:{" "}
-                  {doc.updatedAt
-                    ? doc.updatedAt.toDate().toLocaleString()
+                  {docItem.updatedAt
+                    ? docItem.updatedAt.toDate().toLocaleString()
                     : "Just now"}
                 </p>
+
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    deleteDocument(docItem.id);
+                  }}
+                  className="text-red-400 text-xs mt-3 hover:text-red-500"
+                >
+                  Delete
+                </button>
               </div>
             </Link>
           ))}

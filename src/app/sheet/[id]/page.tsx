@@ -24,6 +24,7 @@ export default function SheetPage() {
   const [cells, setCells] = useState<Record<string, string>>({});
   const [users, setUsers] = useState<any[]>([]);
   const [editingCell, setEditingCell] = useState<string | null>(null);
+  const [activeCell, setActiveCell] = useState<string | null>(null);
 
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
     "idle",
@@ -36,7 +37,7 @@ export default function SheetPage() {
     String.fromCharCode(65 + i),
   );
 
-  // ---------------- FORMULA ENGINE ----------------
+  // ---------- Formula Engine ----------
 
   const getCellValue = (ref: string) => {
     const match = ref.match(/^([A-Z])(\d+)$/);
@@ -93,14 +94,14 @@ export default function SheetPage() {
     }
   };
 
-  // ---------------- AUTH ----------------
+  // ---------- Auth ----------
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => setUser(u));
     return () => unsub();
   }, []);
 
-  // ---------------- REALTIME CELLS ----------------
+  // ---------- Realtime Cells ----------
 
   useEffect(() => {
     if (!sheetId) return;
@@ -121,7 +122,7 @@ export default function SheetPage() {
     return () => unsub();
   }, [sheetId]);
 
-  // ---------------- PRESENCE ----------------
+  // ---------- Presence ----------
 
   useEffect(() => {
     if (!user || !sheetId) return;
@@ -152,7 +153,7 @@ export default function SheetPage() {
     };
   }, [user, sheetId]);
 
-  // ---------------- UPDATE CELL ----------------
+  // ---------- Update Cell ----------
 
   const updateCell = async (row: number, col: string, value: string) => {
     const id = `${row}_${col}`;
@@ -188,7 +189,7 @@ export default function SheetPage() {
         )}
       </div>
 
-      {/* presence */}
+      {/* Presence */}
       <div className="flex gap-2 mb-6">
         {users.map((u, i) => (
           <span
@@ -234,10 +235,20 @@ export default function SheetPage() {
                   return (
                     <td key={id} className="border border-gray-700">
                       <input
-                        className="w-full bg-black px-2 py-1 outline-none"
+                        className={`w-full px-2 py-1 outline-none ${
+                          activeCell === id
+                            ? "bg-gray-800 border border-blue-500"
+                            : "bg-black"
+                        }`}
                         value={displayValue}
-                        onFocus={() => setEditingCell(id)}
-                        onBlur={() => setEditingCell(null)}
+                        onFocus={() => {
+                          setEditingCell(id);
+                          setActiveCell(id);
+                        }}
+                        onBlur={() => {
+                          setEditingCell(null);
+                          setActiveCell(null);
+                        }}
                         onChange={(e) => updateCell(r + 1, c, e.target.value)}
                       />
                     </td>
