@@ -122,16 +122,17 @@ export default function Home() {
 
   if (!user) {
     return (
-      <main className="h-screen flex flex-col items-center justify-center bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:24px_24px] bg-white text-slate-900">
+      <main className="h-screen flex flex-col items-center justify-center bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:32px_32px] bg-white text-slate-900">
         <div className="flex flex-col items-center max-w-sm w-full px-6 text-center animate-in fade-in slide-in-from-bottom-8 duration-1000">
-          <h1 className="text-5xl font-black tracking-tighter text-slate-900 mb-4">
+          {/* Adjusted Title: Removed tracking-tighter for better legibility */}
+          <h1 className="text-5xl font-black tracking-tight text-slate-900 mb-6 leading-[1.1]">
             Realtime <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-slate-900 via-slate-700 to-slate-500">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-slate-900 via-slate-800 to-slate-600">
               Spreadsheet
             </span>
           </h1>
 
-          <p className="text-slate-500 text-lg leading-relaxed mb-10 max-w-[280px]">
+          <p className="text-slate-500 text-lg leading-relaxed mb-10 max-w-[300px]">
             A lightweight collaborative spreadsheet built with
             <span className="text-slate-800 font-semibold italic">
               {" "}
@@ -171,25 +172,21 @@ export default function Home() {
           </button>
 
           {/* Minimalist Footer */}
-          <footer className="mt-20 w-full flex flex-col items-center gap-4">
-            <div className="h-[1px] w-12 bg-slate-200 mb-4"></div>
-            <div className="flex items-center gap-6 text-[11px] uppercase tracking-widest font-bold text-slate-400">
-              <span className="cursor-default text-slate-400">
-                Built by Siri Chandana
-              </span>
-
+          <footer className="mt-24 w-full flex flex-col items-center gap-4">
+            <div className="h-[1px] w-8 bg-slate-200 mb-2"></div>
+            <div className="flex items-center gap-6 text-[10px] uppercase tracking-[0.2em] font-bold text-slate-400">
+              <span className="cursor-default">Built by Siri Chandana</span>
               <a
                 href="https://github.com/SiriC-D/realtime-spreadsheet"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 hover:text-black transition-colors group"
+                className="flex items-center gap-1.5 hover:text-black transition-colors group"
               >
-                {/* Lucide GitHub Icon */}
                 <Github
-                  size={14}
+                  size={12}
                   className="group-hover:scale-110 transition-transform"
                 />
-                <span>GitHub</span>
+                GitHub
               </a>
             </div>
           </footer>
