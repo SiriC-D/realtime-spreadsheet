@@ -38,12 +38,10 @@ export default function Home() {
 
   const provider = new GoogleAuthProvider();
 
-  // Google Login
   const handleLogin = async () => {
     await signInWithPopup(auth, provider);
   };
 
-  // Listen to auth state
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (u) => {
       setUser(u);
@@ -52,7 +50,6 @@ export default function Home() {
     return () => unsubscribe();
   }, []);
 
-  // Realtime Firestore documents
   useEffect(() => {
     const q = query(collection(db, "documents"), orderBy("createdAt", "desc"));
 
@@ -68,30 +65,35 @@ export default function Home() {
     return () => unsubscribe();
   }, []);
 
-  // Create Spreadsheet
   const createDocument = async () => {
     if (!user) return;
 
-    try {
-      await addDoc(collection(db, "documents"), {
-        title: "Untitled Spreadsheet",
-        ownerId: user.uid,
-        ownerName: user.displayName ?? "Anonymous",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      console.error("Firestore error:", err);
-    }
+    await addDoc(collection(db, "documents"), {
+      title: "Untitled Spreadsheet",
+      ownerId: user.uid,
+      ownerName: user.displayName ?? "Anonymous",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
   };
 
-  // If user not logged in
+  // ---------------- LANDING PAGE ----------------
+
   if (!user) {
     return (
-      <main className="flex h-screen items-center justify-center bg-black text-white">
+      <main className="flex flex-col items-center justify-center min-h-screen bg-black text-white text-center px-6">
+        <h1 className="text-5xl font-bold mb-6">
+          Realtime Collaborative Spreadsheet
+        </h1>
+
+        <p className="text-gray-400 max-w-lg mb-12">
+          A lightweight Google Sheets–style editor with realtime collaboration,
+          formulas, and presence. Built with Next.js and Firebase.
+        </p>
+
         <button
           onClick={handleLogin}
-          className="bg-white text-black px-6 py-3 rounded-lg font-semibold"
+          className="bg-white text-black px-7 py-3 rounded-lg font-semibold hover:bg-gray-200 transition"
         >
           Sign in with Google
         </button>
@@ -99,49 +101,91 @@ export default function Home() {
     );
   }
 
-  return (
-    <main className="p-10 bg-black text-white min-h-screen">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-10">
-        <h1 className="text-2xl font-semibold">
-          Welcome {user.displayName ?? "User"}
-        </h1>
+  // ---------------- DASHBOARD ----------------
 
-        <button
-          onClick={() => signOut(auth)}
-          className="bg-red-500 px-5 py-2 rounded-lg"
-        >
-          Logout
-        </button>
+  return (
+    <main className="min-h-screen bg-black text-white px-10 py-8">
+      {/* Top Bar */}
+      <div className="flex justify-between items-center mb-12">
+        <div>
+          <h1 className="text-3xl font-bold">
+            Realtime Collaborative Spreadsheet
+          </h1>
+
+          <p className="text-gray-400 text-sm mt-1">
+            Your documents update in realtime
+          </p>
+        </div>
+
+        <div className="flex items-center gap-4">
+          {user.photoURL && (
+            <img
+              src={user.photoURL}
+              alt="avatar"
+              className="w-9 h-9 rounded-full"
+            />
+          )}
+
+          <span className="text-sm text-gray-300">
+            {user.displayName ?? "User"}
+          </span>
+
+          <button
+            onClick={() => signOut(auth)}
+            className="bg-red-500 px-4 py-2 rounded-lg hover:bg-red-600 transition text-sm"
+          >
+            Logout
+          </button>
+        </div>
       </div>
 
       {/* Create Spreadsheet */}
-      <button
-        onClick={createDocument}
-        className="bg-green-500 px-6 py-3 rounded-lg font-semibold"
-      >
-        + Create Spreadsheet
-      </button>
-
-      {/* Document List */}
-      <div className="mt-10 space-y-4">
-        {documents.map((doc) => (
-          <Link key={doc.id} href={`/sheet/${doc.id}`}>
-            <div className="p-4 bg-gray-900 rounded-lg border border-gray-700 hover:bg-gray-800 cursor-pointer transition">
-              <h2 className="text-lg font-semibold">{doc.title}</h2>
-
-              <p className="text-sm text-gray-400">Owner: {doc.ownerName}</p>
-
-              <p className="text-xs text-gray-500">
-                Last modified:{" "}
-                {doc.updatedAt
-                  ? doc.updatedAt.toDate().toLocaleString()
-                  : "Just now"}
-              </p>
-            </div>
-          </Link>
-        ))}
+      <div className="mb-10">
+        <button
+          onClick={createDocument}
+          className="bg-green-500 px-6 py-3 rounded-lg font-semibold hover:bg-green-600 transition"
+        >
+          + New Spreadsheet
+        </button>
       </div>
+
+      {/* Empty State */}
+      {documents.length === 0 ? (
+        <div className="text-center text-gray-500 mt-24">
+          <p className="text-lg">No spreadsheets yet</p>
+          <p className="text-sm mt-2">
+            Create your first spreadsheet to start collaborating
+          </p>
+        </div>
+      ) : (
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl">
+          {documents.map((doc) => (
+            <Link key={doc.id} href={`/sheet/${doc.id}`}>
+              <div className="p-5 bg-gray-900 border border-gray-700 rounded-lg hover:bg-gray-800 transition cursor-pointer">
+                {/* Icon + Title */}
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-8 h-8 bg-green-500 rounded flex items-center justify-center text-black font-bold">
+                    S
+                  </div>
+
+                  <h2 className="font-semibold text-lg">{doc.title}</h2>
+                </div>
+
+                {/* Owner */}
+                <p className="text-sm text-gray-400">Owner: {doc.ownerName}</p>
+
+                {/* Last Modified */}
+                <p className="text-xs text-gray-500 mt-2">
+                  Last modified:{" "}
+                  {doc.updatedAt
+                    ? doc.updatedAt.toDate().toLocaleString()
+                    : "Just now"}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </main>
   );
 }
