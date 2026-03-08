@@ -23,6 +23,8 @@ export default function SheetPage() {
   const [user, setUser] = useState<any>(null);
   const [cells, setCells] = useState<Record<string, string>>({});
   const [users, setUsers] = useState<any[]>([]);
+  const [editingCell, setEditingCell] = useState<string | null>(null);
+
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
     "idle",
   );
@@ -34,9 +36,7 @@ export default function SheetPage() {
     String.fromCharCode(65 + i),
   );
 
-  // ------------------------
-  // FORMULA ENGINE
-  // ------------------------
+  // ---------------- FORMULA ENGINE ----------------
 
   const getCellValue = (ref: string) => {
     const match = ref.match(/^([A-Z])(\d+)$/);
@@ -44,8 +44,8 @@ export default function SheetPage() {
 
     const col = match[1];
     const row = match[2];
-    const id = `${row}_${col}`;
 
+    const id = `${row}_${col}`;
     const value = cells[id];
 
     if (!value) return 0;
@@ -60,9 +60,9 @@ export default function SheetPage() {
     try {
       const formula = value.slice(1);
 
-      // SUM(A1:A5)
       if (formula.startsWith("SUM(")) {
         const range = formula.match(/SUM\((.*):(.*)\)/);
+
         if (!range) return value;
 
         const start = range[1];
@@ -71,8 +71,6 @@ export default function SheetPage() {
         const startRow = Number(start.match(/\d+/)?.[0]);
         const endRow = Number(end.match(/\d+/)?.[0]);
         const col = start.match(/[A-Z]/)?.[0];
-
-        if (!col) return value;
 
         let sum = 0;
 
@@ -83,7 +81,6 @@ export default function SheetPage() {
         return sum.toString();
       }
 
-      // arithmetic: A1+B1
       const expr = formula.replace(/[A-Z]\d+/g, (ref) =>
         getCellValue(ref).toString(),
       );
@@ -96,18 +93,14 @@ export default function SheetPage() {
     }
   };
 
-  // ------------------------
-  // AUTH
-  // ------------------------
+  // ---------------- AUTH ----------------
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => setUser(u));
     return () => unsub();
   }, []);
 
-  // ------------------------
-  // REALTIME CELLS
-  // ------------------------
+  // ---------------- REALTIME CELLS ----------------
 
   useEffect(() => {
     if (!sheetId) return;
@@ -128,9 +121,7 @@ export default function SheetPage() {
     return () => unsub();
   }, [sheetId]);
 
-  // ------------------------
-  // PRESENCE
-  // ------------------------
+  // ---------------- PRESENCE ----------------
 
   useEffect(() => {
     if (!user || !sheetId) return;
@@ -161,9 +152,7 @@ export default function SheetPage() {
     };
   }, [user, sheetId]);
 
-  // ------------------------
-  // UPDATE CELL
-  // ------------------------
+  // ---------------- UPDATE CELL ----------------
 
   const updateCell = async (row: number, col: string, value: string) => {
     const id = `${row}_${col}`;
@@ -180,10 +169,6 @@ export default function SheetPage() {
       setSaveState("idle");
     }, 1000);
   };
-
-  // ------------------------
-  // UI
-  // ------------------------
 
   return (
     <main className="p-10 bg-black text-white min-h-screen">
@@ -216,7 +201,6 @@ export default function SheetPage() {
         ))}
       </div>
 
-      {/* grid */}
       <div className="overflow-auto">
         <table className="border border-gray-700">
           <thead>
@@ -243,13 +227,17 @@ export default function SheetPage() {
                 {columns.map((c) => {
                   const id = `${r + 1}_${c}`;
                   const rawValue = cells[id] || "";
-                  const displayValue = evaluateFormula(rawValue);
+
+                  const displayValue =
+                    editingCell === id ? rawValue : evaluateFormula(rawValue);
 
                   return (
                     <td key={id} className="border border-gray-700">
                       <input
                         className="w-full bg-black px-2 py-1 outline-none"
                         value={displayValue}
+                        onFocus={() => setEditingCell(id)}
+                        onBlur={() => setEditingCell(null)}
                         onChange={(e) => updateCell(r + 1, c, e.target.value)}
                       />
                     </td>
