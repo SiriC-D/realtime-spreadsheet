@@ -97,14 +97,9 @@ body {
    Motion — small, purposeful, respects reduced-motion
 --------------------------------------------------------- */
 @keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-
 @keyframes fade-slide-up {
   from {
     opacity: 0;
@@ -115,7 +110,6 @@ body {
     transform: translateY(0);
   }
 }
-
 @keyframes pop-in {
   from {
     opacity: 0;
@@ -126,7 +120,6 @@ body {
     transform: scale(1);
   }
 }
-
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -137,14 +130,9 @@ body {
     transform: translateY(0) scale(1);
   }
 }
-
 @keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
 }
 
 .anim-fade-in {
@@ -159,6 +147,7 @@ body {
 .anim-toast-in {
   animation: toast-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
 .skeleton {
   background: linear-gradient(
     90deg,
